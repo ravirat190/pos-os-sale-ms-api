@@ -1,0 +1,14 @@
+namePrefix: 
+
+resources:
+- sale-ms-dev00-api-dep.yaml
+- sale-ms-dev00-api-svc.yaml
+- sale-ms-dev00-api-hpa.yaml
+# - sale-ms-dev00-http-ns.yaml
+- sale-ms-dev00-api-sa.yaml
+- sale-ms-dev00-api-configmap.yaml
+- secret-provider-class.yaml
+
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: pos-dev00-http

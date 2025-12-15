@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:jsr107="http://www.ehcache.org/v3/jsr107"
+    xmlns="http://www.ehcache.org/v3" xsi:schemaLocation="
+        http://www.ehcache.org/v3 http://www.ehcache.org/schema/ehcache-core-3.1.xsd
+        http://www.ehcache.org/v3/jsr107 http://www.ehcache.org/schema/ehcache-107-ext-3.1.xsd">
+    
+<persistence directory="${OMNISTORE_HOME}/cache/saleReturn"/>
+    <cache alias="orgHierarchy">
+        <expiry>
+            <ttl unit="seconds">86400</ttl>
+        </expiry>
+        <resources>
+            <heap unit="entries">20</heap>
+            <offheap unit="MB">10</offheap>
+	    <disk unit="MB">20</disk>	
+        </resources>
+    </cache>
+    <cache alias="properties">
+        <expiry>
+            <ttl unit="seconds">86400</ttl>
+        </expiry>
+        <resources>
+            <heap unit="entries">20</heap>
+            <offheap unit="MB">10</offheap>
+	    <disk unit="MB">20</disk>	
+        </resources>
+    </cache>
+    <cache alias="merchHierarchy">
+        <expiry>
+            <ttl unit="seconds">86400</ttl>
+        </expiry>
+        <resources>
+            <heap unit="entries">20</heap>
+            <offheap unit="MB">10</offheap>
+	    <disk unit="MB">20</disk>	
+        </resources>
+    </cache>
+    <cache alias="wrkStation">
+        <expiry>
+            <ttl unit="seconds">86400</ttl>
+        </expiry>
+        <resources>
+            <heap unit="entries">20</heap>
+            <offheap unit="MB">10</offheap>
+	    <disk unit="MB">20</disk>	
+        </resources>
+    </cache>
+    <cache alias="operator">
+        <expiry>
+            <ttl unit="seconds">86400</ttl>
+        </expiry>
+        <resources>
+            <heap unit="entries">86400</heap>
+            <offheap unit="MB">10</offheap>
+	    <disk unit="MB">20</disk>	
+        </resources>
+    </cache>
+    <cache alias="saleConfig">
+        <expiry>
+            <ttl unit="seconds">86400</ttl>
+        </expiry>
+        <resources>
+            <heap unit="entries">20</heap>
+            <offheap unit="MB">10</offheap>
+	    <disk unit="MB">20</disk>	
+        </resources>
+    </cache>
+    <cache alias="encryptionKey">
+        <expiry>
+            <ttl unit="seconds">86400</ttl>
+        </expiry>
+        <resources>
+            <heap unit="entries">20</heap>
+            <offheap unit="MB">10</offheap>
+	    <disk unit="MB">20</disk>	
+        </resources>
+    </cache>
+    <cache alias="taxRegistration">
+        <expiry>
+            <ttl unit="seconds">86400</ttl>
+        </expiry>
+        <resources>
+            <heap unit="entries">20</heap>
+            <offheap unit="MB">10</offheap>
+	    <disk unit="MB">20</disk>	
+        </resources>
+    </cache>
+    <cache alias="hashedUser">
+        <expiry>
+            <ttl unit="seconds">86400</ttl>
+        </expiry>
+        <resources>
+            <heap unit="entries">20</heap>
+            <offheap unit="MB">10</offheap>
+	    <disk unit="MB">20</disk>	
+        </resources>
+    </cache>
+    <cache alias="oauthPublicKey">
+        <expiry>
+            <ttl unit="seconds">86400</ttl>
+        </expiry>
+        <resources>
+            <heap unit="entries">20</heap>
+            <offheap unit="MB">10</offheap>
+	    <disk unit="MB">20</disk>	
+        </resources>
+    </cache>
+       <cache alias="item">
+        <expiry>
+            <ttl unit="seconds">3600</ttl>
+        </expiry>
+        <resources>
+            <heap unit="entries">20</heap>
+            <offheap unit="MB">10</offheap>
+	    <disk unit="MB">50</disk>	
+        </resources>
+    </cache>
+     <cache alias="dailyOpsConfig">
+        <expiry>
+            <ttl unit="seconds">3600</ttl>
+        </expiry>
+        <resources>
+            <heap unit="entries">20</heap>
+            <offheap unit="MB">10</offheap>
+	    <disk unit="MB">50</disk>	
+        </resources>
+    </cache>
+    <cache alias="seedData">
+        <expiry>
+            <ttl unit="seconds">86400</ttl>
+        </expiry>
+        <resources>
+            <heap unit="entries">20</heap>
+            <offheap unit="MB">10</offheap>
+	    <disk unit="MB">20</disk>	
+        </resources>
+    </cache>
+    <cache alias="parentOrgHierarchy"> 
+        <expiry> 
+            <ttl unit="seconds">86400</ttl> 
+        </expiry> 
+        <resources> 
+            <heap unit="entries">20</heap> 
+            <offheap unit="MB">10</offheap> 
+	    <disk unit="MB">20</disk>	 
+        </resources> 
+    </cache> 
+</config>

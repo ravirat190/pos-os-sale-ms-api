@@ -1,0 +1,49 @@
+{
+  "base-jar": {
+    "region": "us-central1",
+    "project": "prj-c-pos-infra-cicd-lwbf",
+    "repository": "pos-c-maven-virtual",
+    "groupId": "com.tcs.retail.mik.os.central",
+    "artifactId": "omnistore-ms-sale-return-services",
+    "version": "8.1.42-RELEASE",
+    "type": "jar"
+  },
+  "extn-jars": [
+    {
+      "region": "us-central1",
+      "project": "prj-c-pos-infra-cicd-lwbf",
+      "repository": "pos-c-maven-virtual",
+      "groupId": "com.tcs.retail.mik.os",
+      "artifactId": "mik-os-crm-customer-adapter-services",
+      "version": "DEVELOP-SNAPSHOT",
+      "type": "jar"
+    },
+    {
+      "region": "us-central1",
+      "project": "prj-c-pos-infra-cicd-lwbf",
+      "repository": "pos-c-maven-virtual",
+      "groupId": "com.tcs.retail.mik.os",
+      "artifactId": "mik-os-custom-hook-services",
+      "version": "DEVELOP-SNAPSHOT",
+      "type": "jar"
+    },
+    {
+      "region": "us-central1",
+      "project": "prj-c-pos-infra-cicd-lwbf",
+      "repository": "pos-c-maven-virtual",
+      "groupId": "com.tcs.retail.mik.os",
+      "artifactId": "mik-os-dh-custom-services",
+      "version": "DEVELOP-SNAPSHOT",
+      "type": "jar"
+    },
+    {
+      "region": "us-central1",
+      "project": "prj-c-pos-infra-cicd-lwbf",
+      "repository": "pos-c-maven-virtual",
+      "groupId": "com.tcs.retail.mik.os",
+      "artifactId": "mik-os-marti-custom-services",
+      "version": "DEVELOP-SNAPSHOT",
+      "type": "jar"
+    }
+  ]
+}

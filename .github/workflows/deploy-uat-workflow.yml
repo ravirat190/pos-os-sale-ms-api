@@ -1,0 +1,142 @@
+name: deploy-uat-workflow
+on:
+  workflow_call:
+    inputs:
+      docker_image_name:
+        description: 'required docker image to deploy'
+        required: true
+        type: string
+
+  workflow_dispatch:
+    inputs:
+      docker_image_name:
+        description: 'optional override, docker image to deploy'
+        required: false
+
+
+jobs:
+  # This JOB requires confirmation and approval before proceeding with deployment.
+  deploy-confirm:
+    environment: deploy-uat
+    runs-on: ubuntu-latest
+    env:
+      DOCKER_IMAGE_TO_DEPLOY :   ${{inputs.docker_image_name}} #${{inputs.docker_image_name == null && vars.DOCKER_IMAGE_NAME || inputs.docker_image_name}}
+
+    # This step display the docker image to be deployed
+    steps:
+      - name: 'Deploying Image Name'
+        id: deploying-image
+        run: |
+          echo "------------------------------- Deployed Image ----------------------------------------"
+          echo ${{env.DOCKER_IMAGE_TO_DEPLOY}}
+          echo "------------------------------- Approve to Proceed ----------------------------------------"
+        shell: bash
+
+  # This JOB starts the deployment process using the above image
+  deploy:
+    needs: deploy-confirm
+    environment: deploy-uat
+    permissions:
+      id-token: write
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    env:
+      DOCKER_IMAGE_TO_DEPLOY : ${{inputs.docker_image_name}} #${{inputs.docker_image_name == null && vars.DOCKER_IMAGE_NAME || inputs.docker_image_name}}
+
+    steps:
+      - name: 'Validate Docker Image Name'
+        id: validate-docker-image
+        uses: michaels-stores/devops-action-validate-docker-image@main
+        with:
+          docker_image_to_deploy: ${{ env.DOCKER_IMAGE_TO_DEPLOY }}
+          github_repository: ${{ github.event.repository.name }}
+          docker_repo_type: ${{ vars.DOCKER_REPO_TYPE }}
+          gcp_gar_project_id: ${{ vars.GCP_GAR_PROJECT_ID }}
+
+      # This step display the docker image to be deployed
+      - name: 'Deploying Image ....'
+        id: deploying-image
+        run: |
+          echo "------------------------------- Deployed Image ----------------------------------------"
+          echo ${{env.DOCKER_IMAGE_TO_DEPLOY}}
+        shell: bash
+
+      - name: 'Validate Required Variables'
+        id: validate-variables
+        run: |
+          echo "Checking required variables..."
+          
+          # Check KUBEMANIFEST_FILE_NAME - allow multiple comma-separated values
+          if [ -z "${{ vars.KUBEMANIFEST_FILE_NAME }}" ]; then
+            echo "Error: KUBEMANIFEST_FILE_NAME is not set"
+            echo "Current value: ${{ vars.KUBEMANIFEST_FILE_NAME }}"
+            exit 1
+          else
+            echo "KUBEMANIFEST_FILE_NAME: ${{ vars.KUBEMANIFEST_FILE_NAME }}"
+            # Validate each file name in the comma-separated list
+            IFS=',' read -ra MANIFEST_FILES <<< "${{ vars.KUBEMANIFEST_FILE_NAME }}"
+            for file in "${MANIFEST_FILES[@]}"; do
+              echo "Validating manifest file: ${file}"
+            done
+          fi
+          
+          echo "All required variables are present"
+        shell: bash
+
+      # This step configures the Google Cloud SDK in the GitHub Actions environment. The Google Cloud SDK includes both the gcloud and gsutil binaries..
+      - name: 'Set Up Cloud Sdk'
+        id: 'set-up-cloud-sdk'
+        uses: 'google-github-actions/setup-gcloud@v1'
+
+      # Add checkout step before Jira ticket extraction
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+       
+      # A Jira ticket number, also called an "issue key", typically follows the format of "<project key>-<issue number>", meaning it displays the project code followed by a unique number for that project, like "PROJ-123" where "PROJ" is the project key and "123" is the issue number within that project; this is the default format in Jira
+      - name: Get Jira Ticket Number
+        id: get-jira-ticket
+        run: |
+          # Try to extract Jira ticket from branch name first
+          BRANCH_NAME=$(git rev-parse --abbrev-ref HEAD)
+          JIRA_TICKET=$(echo $BRANCH_NAME | grep -o -E '[A-Z]+-[0-9]+' || echo "")
+          
+          # If not found in branch name, try commit message
+          if [ -z "$JIRA_TICKET" ]; then
+            COMMIT_MSG=$(git log --format=%B -n 1)
+            JIRA_TICKET=$(echo $COMMIT_MSG | grep -o -E '[A-Z]+-[0-9]+' || echo "")
+          fi
+          
+          # If still not found, use a default value
+          if [ -z "$JIRA_TICKET" ]; then
+            JIRA_TICKET="NO-TICKET"
+          fi
+          
+          # Sanitize the JIRA_TICKET value (remove newlines or special characters)
+          JIRA_TICKET=$(echo "$JIRA_TICKET" | tr -d '\n' | tr -d '\r')
+  
+          echo "JIRA_TICKET=${JIRA_TICKET}" >> $GITHUB_ENV
+          echo "Found Jira ticket: $JIRA_TICKET"
+        shell: bash
+
+  
+      - name: Update Kubemanifest Image Tag
+        uses: michaels-stores/devops-action-kubemanifest-tag-update@main
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          docker_image_to_deploy: ${{ env.DOCKER_IMAGE_TO_DEPLOY }}
+          kubemanifest_repo_name: ${{ vars.KUBEMANIFEST_REPO_NAME || github.event.repository.name }}
+          kubemanifest_repo_branch: develop
+          kubemanifest_file_name: ${{ vars.KUBEMANIFEST_FILE_NAME }}
+          kubemanifest_repo_owner: ${{ github.repository_owner }}
+          jira_ticket: ${{ env.JIRA_TICKET }}
+          kubernetes_env: ${{vars.KUBERNETES_ENV}}
+
+      # This step will display the deployed image name
+      - name: 'Deployed Image Name'
+        id: deployed-image
+        run: |
+          echo "#################### Deployed Image #############################"
+          echo ${{env.DOCKER_IMAGE_TO_DEPLOY}}
+          echo "########################THANK YOU################################"
+        shell: bash

@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Service
+metadata:
+  annotations:
+    cloud.google.com/load-balancer-type: Internal
+  labels:
+    app_env: dev00
+    app_project: sale-ms
+  name: sale-ms-dev00-api-svc
+  namespace: pos-dev00-http
+spec:
+  externalTrafficPolicy: Cluster
+  ports:
+  - name: http-sale-ms-dev00-api-svc
+    port: 80
+    protocol: TCP
+    targetPort: 8080
+  selector:
+    app: sale-ms-dev00-api-dep
+  sessionAffinity: None
+  type: LoadBalancer

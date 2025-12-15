@@ -1,0 +1,64 @@
+# Corrected file: argocd/dev/sale-ms-dev00-api-dep.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sale-ms-dev00-api-dep
+  namespace: pos-dev00-http
+spec:
+  selector:
+    matchLabels:
+      app: sale-ms-dev00-api-dep
+  template:
+    metadata:
+      labels:
+        app: sale-ms-dev00-api-dep
+    spec:
+      serviceAccountName: sale-ms-api-sa
+      containers:
+      - name: sale-ms-dev00-api
+        image: us-central1-docker.pkg.dev/prj-c-pos-infra-cicd-lwbf/pos-os-sale-ms-api-build-docker/os-sale-ms-api:develop-257a82-2025-12-04-13-14
+        imagePullPolicy: IfNotPresent
+        command: ["/bin/sh", "-c"]
+        args:
+          - |
+            echo "Container starting..."
+            echo "INFO: Handing off to startup script /usr/local/startup.sh..."
+            /usr/local/startup.sh os-salereturn
+        env:         
+          - name: DD_AGENT_HOST
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: status.hostIP
+          - name: JAVA_OPTS
+            value: -server -XX:MaxRAMPercentage=80.0 -XX:InitialRAMPercentage=60.0 -XX:MetaspaceSize=256m -XX:MaxMetaspaceSize=512m
+          - name: APP_ENV
+            value: dev00
+        ports:
+        - containerPort: 8080
+          protocol: TCP
+        volumeMounts:
+        - name: secrets-volume
+          mountPath: "/mnt/secrets"
+          readOnly: true
+        - name: config-volume
+          mountPath: "/etc/omnistore-config/"
+          readOnly: true
+        resources:
+          limits:
+            cpu: "2"
+            memory: 4Gi
+          requests:
+            cpu: "2"
+            memory: 4Gi
+      volumes:
+      - name: secrets-volume
+        csi:
+          driver: secrets-store-gke.csi.k8s.io
+          readOnly: true
+          volumeAttributes:
+            secretProviderClass: sale-ms-api-secrets
+      - name: config-volume
+        configMap:
+          name: sale-ms-api-configmap
+          

@@ -1,0 +1,221 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sale-ms-api-configmap
+  namespace: pos-dev00-http
+data:
+  os-salereturn-custom-application.properties: | 
+  
+    # --- Other Application Properties (Non-Sensitive) ---
+    server.port=8080
+    prc_override_rwr_allw=Y
+    calculate.extended.tax.flag=Y
+    validate.printEligibility=N
+    server.tomcat.max-threads=500
+    
+    # --- Database Configuration (Values from Secrets) ---
+    spring.datasource.url=${DB_URL}
+    spring.datasource.username=${DB_USERNAME}
+    spring.datasource.password=${DB_PASSWORD}
+    spring.datasource.driverClassName=org.postgresql.Driver
+    spring.jpa.properties.hibernate.default_schema=omnistore_salesreturn
+    spring.datasource.hikari.connectionTimeout=5000
+    spring.datasource.hikari.maximumPoolSize=25
+    spring.datasource.hikari.idleTimeout=30000
+    spring.datasource.hikari.minimumIdle=10
+    
+    # --- Redis Configuration (Values from Secrets) ---
+    redis.ttl.properties=1440
+    redis.ttl.orgHierarchy=1440
+    redis.ttl.merchHierarchy=1440
+    redis.ttl.wrkStation=1440
+    redis.ttl.operator=1440
+    redis.ttl.saleConfig=60
+    redis.ttl.encryptionKey=1440
+    redis.ttl.taxRegistration=1440
+    redis.host=localhost
+    redis.port=6379
+    redis.commandTimeout=2000
+    redis.connectionTimeout=500
+    redis.isPasswordEnabled=true
+    redis.password=${REDIS_PASSWORD}
+    redis.database=7
+    redis.enableClientCaching=false
+    redis.timeout=5000ms
+    redis.ssl.enabled=false
+    return.lookup.txn.till=N
+    audit.compress=false
+    
+    ######################  Invoker Properties #######################################################
+    bo.base.url=http://backoffice-ms-dev00-api-svc.pos-dev00-http.svc.cluster.local:80/os-bo
+    ci.bo.base.url=http://backoffice-ms-dev00-api-svc.pos-dev00-http.svc.cluster.local:80/swagger/os-bo
+    store.bo.base.url=http://backoffice-ms-dev00-api-svc.pos-dev00-http.svc.cluster.local:80/swagger/os-bo
+    item.base.url=http://item-ms-dev00-api-svc.pos-dev00-http.svc.cluster.local:80/os-item
+    pricing.base.url=http://price-ms-dev00-api-svc.pos-dev00-http.svc.cluster.local:80/os-pricing
+    promotion.base.url=http://promotion-ms-dev00-api-svc.pos-dev00-http.svc.cluster.local:80/os-promotions
+    coredata.base.url=http://core-ms-dev00-api-svc.pos-dev00-http.svc.cluster.local:80/os-coredata
+    tax.base.url=http://tax-ms-dev00-api-svc.pos-dev00-http.svc.cluster.local:80/os-tax
+    txn.support.base.url=http://txn-ms-dev00-api-svc.pos-dev00-http.svc.cluster.local:80/os-txnsupport
+    omnichannel.base.url=http://omnichannel-ms-dev00-api-svc.pos-dev00-http.svc.cluster.local:80/os-omnichannel
+    bo.denorm.base.url=http://backoffice-ms-dev00-api-svc.pos-dev00-http.svc.cluster.local:80/os-bo
+    
+    ######################  Security Configurations ##################################################
+    oauth.public.key.url=https://login.microsoftonline.com/30f52344-4663-4c2e-bab3-61bf24ebbed8/discovery/keys
+    oauth.user.attribute.name=upn,appid
+    oauth.role.attribute.name=role
+
+    ######################  Misc Configurations ##################################################
+    base.product.path=Y
+    env.name=EC
+    store.server.address=http://localhost:8080/os-salereturn
+    central.server.address=http://localhost:8080/os-salereturn
+    base.dir.path=/home/osdemouser/omnistore/8.1-pos
+    omnichanneladapterflag=Y
+    ipc.auth.required=false
+    is.UTC.enabled=Y
+    price.disable.flag=N
+    tax.disable.flag=N
+    customer.adapter.disable.flag=N
+    tax.registration.disable.flag=N
+    offline.returns.connectionTimeout=4500
+    post.suspend.transaction.flag=Y
+    offline.suspend.connectionTimeout=2500
+    skip.cntrl.txn.flag=N
+    skip.prv.txn.flag=N
+    skip.gc.declined.flag=Y
+    #For cvs the values should be Y
+    set.tax.net.amount.flag=N
+    gc.failed.flag=N
+    #For KITS the flag should be Y
+    validateinput.enable.flag=Y
+    offline.validation=N
+    fetch.tax.override.type=TOR
+    set.uom.full.return.amount=Y
+    testVal=local
+    #Tax rounding property file path
+    rounding.properties.file=${OMNISTORE_HOME}/etc/properties
+    #flag for voiding child item automatically for LM items
+    void.childItem.flag=Y
+    #Flag(Y) to throw Transaction Not Found error for KITS
+    map.txn.not.found.flag=Y
+    #### for INS 36300 ####
+    tax.summary.calculator.config=Y
+    allow.exemption.empty.basket=Y
+    post.transaction.external.system.flag=N
+    sb.queue.threadPoolExecutor.coreSize = 7
+    sb.queue.threadPoolExecutor.maxSize = 42
+    sb.queue.threadPoolExecutor.queueCapacity = 11
+    is.instantPosting=N
+    system.status=Online
+    workstation.serialnumber.required=N
+    
+    # --- Liquibase Configuration (Example) ---
+    spring.liquibase.enabled=false
+    #Default database schema for Liquibase
+    spring.liquibase.default-schema=omnistore_salesreturn
+    
+    # For PostGres
+    spring.liquibase.change-log=file:${OMNISTORE_HOME}/sql/os-salereturn/postgres/db.changelog-master.xml
+    
+    # For SqlServer
+    #spring.liquibase.change-log=file:${OMNISTORE_HOME}/sql/os-salereturn/sqlserver/db.changelog-master.xml
+    spring.liquibase.user=${DB_USERNAME}
+    spring.liquibase.password=${DB_PASSWORD}
+    
+    ### Time stamp
+    allow.mix.basket.popup=Y
+    supported.locale=en-US,en-AU,en-GB,fr-FR
+    Locale=en-GB
+    # DateTime /Date /Time format according to locale
+    en-US_DATE_TIME_FORMAT_STYLE=MM/dd/yyyy HH:mm:ss
+    en-AU_DATE_TIME_FORMAT_STYLE=dd/MM/yyyy HH:mm:ss
+    en-US_DATE_FORMAT_STYLE=MM/dd/yyyy
+    en-AU_DATE_FORMAT_STYLE=dd/MM/yyyy
+    en-US_TIME_FORMAT_STYLE=HH:mm:ss
+    en-AU_TIME_FORMAT_STYLE=HH:mm:ss
+    en-GB_DATE_TIME_FORMAT_STYLE=dd/MM/yyyy HH:mm:ss
+    en-GB_DATE_FORMAT_STYLE=dd/MM/yyyy
+    en-GB_TIME_FORMAT_STYLE=HH:mm:ss
+    locale.default.date.format=N
+    fr-FR_DATE_FORMAT_STYLE=dd/MM/yyyy
+    fr-FR_TIME_FORMAT_STYLE=HH:mm:ss
+    fr-FR_DATE_TIME_FORMAT_STYLE=dd/MM/yyyy HH:mm:ss
+    
+    employee.encryption.enabled=N
+    set.ebt.flag=Y
+    persist.rpm.flag=N
+    skip.suspend.tags=N
+
+    ##################################################################################################
+    ######################  Multitenancy Configurations ##################################################
+
+    #default tenant
+    defaultTenant= tenant1
+    #tenant list for multitenancy
+    tenant.list=tenant1,tenant2
+
+    #Enable or disable Multitenancy true/false
+    enable.multitenancy=false
+    warmup.enabled=Y
+    link.extension.flag=Y
+    instant.returns.enabled=N
+    allow.disCard.promo.flag=N
+    
+    ##################################################################################################
+
+    read.timeout=20000
+    connection.timeout=2000
+    invoke.cashdrawer.call=Y
+    void.transaction.activated.giftcard=Y
+    validate.gc.already.added=N
+    enable.restricted.tender=Y
+    
+    ##########ConnectionPool Timeout configurations##########
+    ipc.max.connections=50
+    pending.acquire.timeout=0
+    pending.acquire.maxCount=-1
+    ipc.max.idle.time=8000
+    ipc.max.life.Time=8000
+    
+    #---------------------------------------------------------------QA ENVIRONMENT--------------------------------------------------------------------
+    SearchCustomerRestServiceCallerImpl.rs.http.url.details=http://10.16.168.41:80|api/private/direct/loyalty/memberLookUp|POST|2000|10000|1
+    
+    ### Design HUb Config###
+    omnistore.designhub.url=https://dh.stg.michaels.com/api/v1/orders/pos
+    omnistore.designhub.get.url=https://dh.stg.michaels.com/api/v1/orders/pos
+    omnistore.designhub.clientId=uNGcN6uCwwQqpEPbwFFC
+    omnistore.designhub.secret=bjyyJIhStR
+    omnistore.designhub.readWriteTimeout=8000
+    omnistore.designhub.connectionTimeout=8000
+    omnistore.designhub.payment.update.url=https://dh.stg.michaels.com/api/v1/orders/payment
+    testStoreId=
+    
+    ##Salereturn app properties##
+    SearchCustomerRestServiceCallerImpl.rs.http.url.details=http://10.16.168.41:80|api/private/direct/loyalty/memberLookUp|POST|2000|10000|1
+    AddCustomerRestServiceCallerImpl.rs.http.url.details = http://10.16.168.41:80|api/private/direct/loyalty/account-registration|POST|2000|10000|1
+    crm.base.url=http://10.16.168.41:80
+    
+    ### Marti Config###
+    #omnistore.marti.url=http://10.149.29.131:8080
+    omnistore.marti.payment.update.url= http://10.149.29.131:8080/instore-api/isp/v2/suspendedBasket/updateTransactionDetails
+    omnistore.marti.connectionTimeout=8000
+    omnistore.marti.readWriteTimeout=8000
+    omnistore.marti.url=http://10.149.29.131:8080/instore-api/isp/v2/suspendedBasket/getScanCardDetails
+    ###GiftCARD Balance ##
+    giftcardbalanceinquiryRestServiceCallerImpl.rs.http.url.details = https://sc.stg.platform.michaels.com|api/fin/inquiry/gift-card-balance|POST|2000|10000|1
+    fin.base.url=https://sc.stg.platform.michaels.com
+    
+    ### VOUCHER#######
+    omnistore.voucher.payment.update.url=http://10.16.168.158:80/api/private/direct/loyalty/redeemLoyaltyPointsDebit
+    omnistore.voucher.readWriteTimeout=2000
+    omnistore.voucher.connectionTimeout=2000
+    omnistore.voucher.cancel.payment.update.url=http://10.16.168.158:80/api/private/direct/loyalty/redeemLoyaltyPointsCredit
+    
+    ### RETURN #######
+    tre.auth.url=https://uswest.testverifywebservice.apprissretail.com/api/v2/oauth/token
+    tre.auth.basic=Basic OTE6TUlDVEVTVDA3MjkyMA==
+    tre.auth.retailerId=91
+    tre.host=uswest.testverifywebservice.apprissretail.com
+    tre.inquiry.url=https://uswest.testverifywebservice.apprissretail.com/api/v2/transaction-detail/lookup
+    tre.authorization.url=https://uswest.testverifywebservice.apprissretail.com/api/v2/in-store/authorization/return
+    tre.override.url=https://uswest.testverifywebservice.apprissretail.com/api/v2/in-store/authorization/override

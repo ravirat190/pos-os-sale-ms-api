@@ -1,0 +1,245 @@
+name: expedite-workflow
+on:
+  push:
+    branches:
+    - 'expedite**'
+    paths-ignore:
+    - '.github/**'
+    - 'argocd/**'
+
+
+  workflow_dispatch:
+    inputs:
+      checkout_ref:
+        description: 'the branch, tag or SHA to checkout. When checking out the repository'
+        required: false
+jobs:
+
+  # NOTE: Checkmarx and Prisma Cloud Image Scanning: Checkmarx static application security testing (SAST) and Prisma Cloud image scanning are not 
+  # included in this template. 
+  # These are organizational-level settings using Ruleset and are done outside of this flow.
+
+  # This JOB validate branch naming conventions, tag naming conventions,
+  validate-request:
+    runs-on: ubuntu-latest
+  # Validate branch naming conventions
+  # Release  branch : release-v[major version]. [sprint number]
+  # Expedite branch: expediate-v[major version]. [sprint number].[patch]
+  # Hotfix branch: hotfix-v[major version]. [sprint number] .[patch]
+  # "develop", "^release-v[0-9]+\\.[0-9]+","^expedite-v[0-9]+\\.[0-9]+\\.[0-9]+", "^hotfix-v[0-9]+\\.[0-9]+\\.[0-9]+", "^develop"
+    steps:
+
+    - name: validate checkout_ref
+      if: github.event_name == 'workflow_dispatch' && inputs.checkout_ref != ''
+      id: validate-checkout-ref
+      run: |
+        if ! echo "${{ inputs.checkout_ref }}" | grep -qE '^[a-zA-Z0-9/_.-]+$'; then
+          echo "Error: checkout_ref contains invalid characters"
+          exit 1
+        fi
+
+    - name: validate branch name
+      id: validate-branch-name
+      env:
+        JSON: ${{ toJSON(github) }}
+      run: |
+        echo  "Event Details:" $JSON
+        echo  "Event Name:" "${{ github.event_name }}"
+        echo "validating that branch is valid:" "${{github.event_name == 'release' && github.event.release.target_commitish || github.ref_name}}"
+        echo "${{github.event_name == 'release' && github.event.release.target_commitish || github.ref_name}}" | grep -P '^expedite-v[0-9]+\.[0-9]+\.[0-9]+'
+    - name: display error
+      if: failure() && steps.validate-branch-name.outcome == 'failure'
+      run: |
+        echo "Branch must have format ^expedite-v[0-9]+\.[0-9]+\.[0-9]+"
+
+  # Validate tag naming conventions 
+  # "^d[0-9]+\\.[0-9]+\\.[0-9]+", "^r[0-9]+\\.[0-9]+\\.[0-9]+" "^e[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+" "^h[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+"
+  # Release Tag : r[major version]. [sprint number].[sequence number]
+    - name: validate naming convention for tags
+      if: ${{github.ref_type == 'tag' }}
+      id: validate-tag-name
+      run: |
+        echo "validating that tag naming convention:" "${{ github.event.release.tag_name }}"
+        echo "${{ github.event.release.tag_name }}" | grep -P '^e[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'
+    - name: display error
+      if: failure() && steps.validate-tag-name == 'failure'
+      run: |
+        echo "tag must have format ^e[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+"
+
+# This JOB build and Push Docker Image
+  build:
+    needs: validate-request
+    environment: bld-expediate
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # This is required for requesting the JWT.
+      contents: read  # This is required for actions/checkout
+    outputs:
+      docker-image: ${{ steps.docker-image-name.outputs.image_name }}
+    
+    steps:
+  # Checks-out the repository
+    - name: Checks-out Repository
+      id: checks-out-repository
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.checkout_ref }}
+        lfs: true
+        fetch-depth: 0
+        token: ${{ secrets.GITHUB_TOKEN }}
+
+  # This step will authenticate to Google Cloud using OIDC 
+    - name: 'OIDC to GCP'
+      id: 'oidc-to-google-cloud'
+      uses: 'google-github-actions/auth@v2'
+      with:
+        token_format: 'access_token'
+        create_credentials_file: true
+        workload_identity_provider: 'projects/${{ vars.GCP_PROJECT_NUMBER}}/locations/global/workloadIdentityPools/${{ vars.GCP_WORKLOAD_IDENTITY_POOL }}/providers/${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}'
+        service_account: ${{vars.GCP_SERVICE_ACCOUNT}}
+
+  # This step configures the Google Cloud SDK in the GitHub Actions environment. The Google Cloud SDK includes both the gcloud and gsutil binaries..
+    - name: 'Set Up Cloud Sdk'
+      id: 'set-up-cloud'
+      uses: 'google-github-actions/setup-gcloud@v1'
+
+    - name: "Get GCP Docker Repo Name"
+      id: get_gcp_docker_repo
+      run: |
+        repo_name=${repo_name:-"${{ vars.GCP_DOCKER_REPO_NAME}}"}
+        echo $repo_name
+        echo 'gcp_docker_repo_full_name="${{vars.GCP_DOCKER_REGISTRY}}/${{vars.GCP_GAR_PROJECT_ID}}/"'$repo_name >> $GITHUB_OUTPUT
+        echo 'gcp_docker_repo_name='$repo_name >> $GITHUB_OUTPUT
+      shell: bash
+
+#echo 'gcp_upstream_docker_repo_full_name=${{format('{0}/{1}/{2}', vars.GCP_DOCKER_REGISTRY, vars.GCP_GAR_PROJECT_ID, env.repo_name)}}' >> $GITHUB_OUTPUT
+    - name: "Get GCP Upstream Docker Repo Name"
+      id: get_gcp_upstream_docker_repo
+      run: |
+        repo_name=${repo_name:-"${{ vars.GCP_UPSTREAM_DOCKER_REPO}}"}
+        echo $repo_name
+        echo 'gcp_upstream_docker_repo_full_name="${{vars.GCP_DOCKER_REGISTRY}}/${{vars.GCP_GAR_PROJECT_ID}}/"'$repo_name >> $GITHUB_OUTPUT
+        echo 'gcp_upstream_docker_repo_name='$repo_name >> $GITHUB_OUTPUT
+      shell: bash
+
+#echo 'gcp_upstream_maven_repo_full_name=${{format('{0}/{1}/{2}/{3}', 'artifactregistry://', vars.GCP_DOCKER_REGISTRY,vars.GCP_GAR_PROJECT_ID, env.repo_name)}}' >> $GITHUB_OUTPUT
+    - name: "Get GCP Upstream Maven Repo Name"
+      id: get_gcp_upstream_maven_repo
+      run: |
+        repo_name=${repo_name:-"${{ vars.GCP_UPSTREAM_MAVEN_REPO}}"}
+        echo $repo_name
+        echo 'gcp_upstream_maven_repo_full_name="artifactregistry://${{vars.GCP_MAVEN_REGISTRY}}/${{vars.GCP_GAR_PROJECT_ID}}/"'$repo_name >> $GITHUB_OUTPUT
+        echo 'gcp_upstream_maven_repo_name='$repo_name >> $GITHUB_OUTPUT
+      shell: bash
+
+  #Get Docker Image Name , this will return image format :  [repository]/[service]: [branch]-commitid-YYYY-MM-DD-HH-MM
+  #Example: us-central1-docker.pkg.dev/gar-prod-project/designhub-prod/storelocator:release-v2.21-0294bf-2024-10-29-03-10
+    - name: Docker-Image-Name
+      id: docker-image-name
+      uses: michaels-stores/devops-action-docker-image@main
+      with:
+        github_event_name: ${{ github.event_name }}
+        repo_prefix: ${{true && format('{0}/', steps.get_gcp_docker_repo.outputs.gcp_docker_repo_full_name) || vars.JFROG_REPO_PREFIX }}
+        repo_name: ${{true && steps.get_gcp_docker_repo.outputs.gcp_docker_repo_name || vars.JFROG_REPO_NAME}}
+        repo_gar: true
+        repo_registry: ${{vars.GCP_DOCKER_REGISTRY}}
+        service_name: ${{ vars.SERVICE_NAME }}
+        target_commitish: ${{ toJSON(github.event.release.target_commitish) }}
+        tag_name: ${{ toJSON(github.event.release.tag_name) }}
+        ref_name: ${{ toJSON(github.ref_name) }}
+
+  # Log in to a Docker registry. This Docker registry should contain the base images used in the Dockerfile.
+    - name: Authenticate to Docker
+      id: docker-auth
+      uses: 'docker/login-action@v1'
+      with:
+        username: 'oauth2accesstoken'
+        password: '${{ steps.oidc-to-google-cloud.outputs.access_token }}'
+        registry: '${{vars.GCP_DOCKER_REGISTRY}}'
+
+    - name: Generate App Version
+      run: |
+        docker_image_name="${{ steps.docker-image-name.outputs.image_name }}"
+        APP_VERSION="${docker_image_name##*:}"  
+        echo "APP_VERSION=$APP_VERSION" >> $GITHUB_ENV
+      shell: bash
+
+    - name: Copy Jar from GCS
+      id: copy-jar-from-gcs
+      run: |
+        mkdir -p ${{ vars.JAR_FILE_NAME }}
+        gsutil cp -r gs://${{ vars.GCS_JAR_BUCKET }}/*.jar ./${{ vars.JAR_FILE_NAME }}/
+      
+
+  # This step will build a Docker image using the name from the "docker-image-name" step and the Dockerfile in the current directory. 
+  # Ensure that baseimage used by Dockerfile is from GCP GAR.
+  # If the Dockerfile uses Maven and NPM dependencies, ensure that they point to GCP GAR and that credentials are set in the Dockerfile to access it.   
+  # Add Below in Dockerfile to access GCP GAR
+  # RUN --mount=type=secret,id=GOOGLE_CREDENTIALS \
+  #     cat /run/secrets/GOOGLE_CREDENTIALS > /tmp/google_credentials && \
+  #     echo "GOOGLE_APPLICATION_CREDENTIALS=/tmp/google_credentials" >> /etc/environment
+  # ENV GOOGLE_APPLICATION_CREDENTIALS=/tmp/google_credentials
+    - name: Build Docker Image
+      id: build-docker-image
+      run: |
+        echo ${{steps.docker-image-name.outputs.image_name}}
+        GOOGLE_APPLICATION_CREDENTIALS_FLDR=$(dirname $GOOGLE_APPLICATION_CREDENTIALS)
+        DOCKERFILE_NAME=${{ vars.DOCKER_FILE || 'Dockerfile' }}
+        echo "Using Dockerfile: $DOCKERFILE_NAME"
+        docker build --no-cache -f $DOCKERFILE_NAME . \
+          -t ${{ steps.docker-image-name.outputs.image_name }} \
+          --build-arg JAVA_IMAGE="${{ vars.BASE_IMAGE_NAME }}" \
+          --build-arg svcPath="${{ vars.SVCPATH }}" \
+          --build-arg STARTUP_FILE="${{ vars.STARTUP_FILE }}" \
+          --secret id=GOOGLE_CREDENTIALS,src=$GOOGLE_APPLICATION_CREDENTIALS \
+          --build-arg GCP_UPSTREAM_DOCKER_REPO="${{ steps.get_gcp_upstream_docker_repo.outputs.gcp_upstream_docker_repo_full_name }}" \
+          --build-arg GCP_UPSTREAM_MAVEN_REPO="${{ steps.get_gcp_upstream_maven_repo.outputs.gcp_upstream_maven_repo_full_name }}" \
+          --build-arg GCP_MAVEN_PKG_REPO="${{ vars.GCP_MAVEN_PKG_REPO }}" 
+      shell: bash
+
+
+  # Push Image to GCP Artifact Repository   
+    - name: Push Image to GCP Artifact Repository
+      id: push-image-to-gcp-ar
+      run: docker push ${{steps.docker-image-name.outputs.image_name}}
+      shell: bash
+
+
+
+  deploy-stage:
+    needs: build
+    permissions:
+      id-token: write
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/deploy-stage-workflow.yml
+    with:
+      docker_image_name: ${{needs.build.outputs.docker-image}}
+    secrets: inherit
+
+
+
+  deploy-uat:
+    needs: [build,deploy-stage]
+    permissions:
+      id-token: write
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/deploy-uat-workflow.yml
+    with:
+      docker_image_name: ${{needs.build.outputs.docker-image}}
+    secrets: inherit
+
+
+
+  deploy-prod-central:
+    needs: [build,deploy-uat]
+    permissions:
+      id-token: write
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/deploy-prod-central-workflow.yml
+    with:
+      docker_image_name: ${{needs.build.outputs.docker-image}}
+    secrets: inherit
+
